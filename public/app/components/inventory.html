@@ -1,0 +1,126 @@
+<section class="card">
+    <div class="toolbar">
+        <div class="search-bar search-sm">
+            <rh-icon name="search"></rh-icon>
+            <input type="search" placeholder="Search product, SKU or barcode" ng-model="$ctrl.filters.search" ng-change="$ctrl.onSearch()">
+        </div>
+        <label class="toggle">
+            <input type="checkbox" ng-model="$ctrl.filters.low_only" ng-change="$ctrl.reload()">
+            <span>Low stock only</span>
+        </label>
+        <span class="toolbar-note muted" ng-if="$ctrl.session.hasRole('cashier')">View only. Ask a manager to restock.</span>
+    </div>
+
+    <table class="table" ng-if="$ctrl.rows.length">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th ng-if="$ctrl.session.isAdmin()">Branch</th>
+                <th class="num">On hand</th>
+                <th class="num">Reorder at</th>
+                <th>Last change</th>
+                <th class="actions-col"></th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr ng-repeat="s in $ctrl.rows track by s.id">
+                <td>
+                    <strong>{{s.product.name}}</strong>
+                    <div class="muted small">{{s.product.sku}} · {{s.product.category}} · {{s.product.price | rm}}</div>
+                </td>
+                <td ng-if="$ctrl.session.isAdmin()"><span class="badge">{{s.branch.code}}</span></td>
+                <td class="num">
+                    <span class="qty" ng-class="{'qty-out': s.quantity === 0, 'qty-low': s.is_low && s.quantity > 0, 'qty-ok': !s.is_low}">
+                        <rh-icon name="alert" ng-if="s.is_low"></rh-icon>{{s.quantity}}
+                    </span>
+                </td>
+                <td class="num muted">{{s.reorder_level}}</td>
+                <td class="muted small">{{s.updated_at | date:'d MMM, h:mm a'}}</td>
+                <td class="actions-col">
+                    <button class="btn btn-ghost btn-sm" ng-click="$ctrl.open('history', s)" title="Movement history">
+                        <rh-icon name="history"></rh-icon>
+                    </button>
+                    <button class="btn btn-ghost btn-sm" ng-if="$ctrl.canManage(s)" ng-click="$ctrl.open('adjust', s)">Stock take</button>
+                    <button class="btn btn-secondary btn-sm" ng-if="$ctrl.canManage(s)" ng-click="$ctrl.open('restock', s)">Restock</button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <rh-empty ng-if="!$ctrl.rows.length" loading="$ctrl.loading" text="No stock matches these filters."></rh-empty>
+    <rh-pager meta="$ctrl.meta" on-page="$ctrl.goTo(page)"></rh-pager>
+</section>
+
+<div class="modal-backdrop" ng-if="$ctrl.dialog" rh-on-escape="$ctrl.close()">
+    <div class="modal" role="dialog">
+        <header class="modal-head">
+            <div>
+                <h2 ng-if="$ctrl.dialog.mode === 'restock'">Restock</h2>
+                <h2 ng-if="$ctrl.dialog.mode === 'adjust'">Stock take</h2>
+                <h2 ng-if="$ctrl.dialog.mode === 'history'">Movement history</h2>
+                <p class="muted">{{$ctrl.dialog.stock.product.name}} · {{$ctrl.dialog.stock.branch.name}} · {{$ctrl.dialog.stock.quantity}} on hand</p>
+            </div>
+            <button class="btn btn-ghost btn-icon" ng-click="$ctrl.close()" aria-label="Close"><rh-icon name="x"></rh-icon></button>
+        </header>
+
+        <form ng-if="$ctrl.dialog.mode === 'restock'" name="restockForm" ng-submit="$ctrl.save()">
+            <label class="field">
+                <span>Units received</span>
+                <input type="number" min="1" step="1" ng-model="$ctrl.dialog.form.quantity" required rh-autofocus>
+            </label>
+            <label class="field">
+                <span>Note <small class="muted">(supplier, delivery order no.)</small></span>
+                <input type="text" maxlength="255" ng-model="$ctrl.dialog.form.note">
+            </label>
+            <div class="alert alert-error" ng-if="$ctrl.dialog.error"><rh-icon name="alert"></rh-icon><span>{{$ctrl.dialog.error}}</span></div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" ng-click="$ctrl.close()">Cancel</button>
+                <button type="submit" class="btn btn-primary" ng-disabled="restockForm.$invalid || $ctrl.dialog.busy">Add to stock</button>
+            </div>
+        </form>
+
+        <form ng-if="$ctrl.dialog.mode === 'adjust'" name="adjustForm" ng-submit="$ctrl.save()">
+            <div class="form-row">
+                <label class="field">
+                    <span>Counted on shelf</span>
+                    <input type="number" min="0" step="1" ng-model="$ctrl.dialog.form.quantity" required rh-autofocus>
+                </label>
+                <label class="field">
+                    <span>Reorder level</span>
+                    <input type="number" min="0" step="1" ng-model="$ctrl.dialog.form.reorder_level">
+                </label>
+            </div>
+            <p class="diff" ng-if="$ctrl.difference() !== 0" ng-class="{neg: $ctrl.difference() < 0}">
+                {{$ctrl.difference() > 0 ? '+' : ''}}{{$ctrl.difference()}} units compared with the system
+            </p>
+            <label class="field">
+                <span>Reason <small class="muted">(required, kept in the audit log)</small></span>
+                <input type="text" minlength="3" maxlength="255" ng-model="$ctrl.dialog.form.reason" required
+                       placeholder="e.g. 2 units damaged in storeroom">
+            </label>
+            <div class="alert alert-error" ng-if="$ctrl.dialog.error"><rh-icon name="alert"></rh-icon><span>{{$ctrl.dialog.error}}</span></div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" ng-click="$ctrl.close()">Cancel</button>
+                <button type="submit" class="btn btn-primary" ng-disabled="adjustForm.$invalid || $ctrl.dialog.busy">Save stock take</button>
+            </div>
+        </form>
+
+        <div ng-if="$ctrl.dialog.mode === 'history'">
+            <rh-empty ng-if="!$ctrl.dialog.movements" loading="true"></rh-empty>
+            <table class="table" ng-if="$ctrl.dialog.movements.length">
+                <thead><tr><th>When</th><th>Type</th><th class="num">Change</th><th class="num">After</th><th>By / reference</th></tr></thead>
+                <tbody>
+                    <tr ng-repeat="m in $ctrl.dialog.movements">
+                        <td class="small">{{m.created_at | date:'d MMM, h:mm a'}}</td>
+                        <td><span class="badge badge-{{m.type}}">{{m.type | titlecase}}</span></td>
+                        <td class="num" ng-class="{'val-pos': m.quantity_change > 0, 'val-neg': m.quantity_change < 0}">
+                            {{m.quantity_change > 0 ? '+' : ''}}{{m.quantity_change}}
+                        </td>
+                        <td class="num">{{m.quantity_after}}</td>
+                        <td class="small">{{m.user}}<div class="muted">{{m.reference || m.note}}</div></td>
+                    </tr>
+                </tbody>
+            </table>
+            <rh-empty ng-if="$ctrl.dialog.movements && !$ctrl.dialog.movements.length" text="No movements yet."></rh-empty>
+        </div>
+    </div>
+</div>

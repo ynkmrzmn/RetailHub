@@ -1,0 +1,92 @@
+<section class="card">
+    <form class="toolbar" ng-submit="$ctrl.reload()">
+        <div class="search-bar search-sm">
+            <rh-icon name="search"></rh-icon>
+            <input type="search" placeholder="Invoice number" ng-model="$ctrl.filters.search">
+        </div>
+        <label class="inline-label"><span class="muted">From</span><input type="date" ng-model="$ctrl.filters.from" ng-change="$ctrl.reload()"></label>
+        <label class="inline-label"><span class="muted">To</span><input type="date" ng-model="$ctrl.filters.to" ng-change="$ctrl.reload()"></label>
+        <select ng-model="$ctrl.filters.status" ng-change="$ctrl.reload()" aria-label="Status">
+            <option value="">All statuses</option>
+            <option value="completed">Completed</option>
+            <option value="voided">Voided</option>
+        </select>
+        <span class="toolbar-note muted" ng-if="$ctrl.session.hasRole('cashier')">Showing your own sales.</span>
+    </form>
+
+    <table class="table table-click" ng-if="$ctrl.rows.length">
+        <thead>
+            <tr><th>Invoice</th><th>Date</th><th ng-if="$ctrl.session.isAdmin()">Branch</th><th>Cashier</th><th>Member</th><th>Payment</th><th class="num">Total</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+            <tr ng-repeat="s in $ctrl.rows track by s.id" ng-click="$ctrl.open(s)" tabindex="0" ng-keyup="$event.key === 'Enter' && $ctrl.open(s)"
+                ng-class="{inactive: s.status === 'voided'}">
+                <td class="mono small"><strong>{{s.invoice_no}}</strong></td>
+                <td class="small">{{s.created_at | date:'d MMM, h:mm a'}}</td>
+                <td ng-if="$ctrl.session.isAdmin()"><span class="badge">{{s.branch.code}}</span></td>
+                <td>{{s.cashier}}</td>
+                <td>{{s.member ? s.member.name : '—'}}</td>
+                <td>{{s.payment_method | paymentLabel}}</td>
+                <td class="num"><strong>{{s.total | rm}}</strong></td>
+                <td><span class="badge" ng-class="s.status === 'voided' ? 'badge-danger' : 'badge-ok'">{{s.status | titlecase}}</span></td>
+            </tr>
+        </tbody>
+    </table>
+    <rh-empty ng-if="!$ctrl.rows.length" loading="$ctrl.loading" text="No sales match these filters."></rh-empty>
+    <rh-pager meta="$ctrl.meta" on-page="$ctrl.goTo(page)"></rh-pager>
+</section>
+
+<div class="modal-backdrop" ng-if="$ctrl.detail" rh-on-escape="$ctrl.detail = null">
+    <div class="modal" role="dialog">
+        <header class="modal-head">
+            <div>
+                <h2 class="mono">{{$ctrl.detail.sale.invoice_no}}</h2>
+                <p class="muted">{{$ctrl.detail.sale.created_at | date:'d MMM yyyy, h:mm a'}} · {{$ctrl.detail.sale.branch.name}} · {{$ctrl.detail.sale.cashier}}</p>
+            </div>
+            <button class="btn btn-ghost btn-icon" ng-click="$ctrl.detail = null" aria-label="Close"><rh-icon name="x"></rh-icon></button>
+        </header>
+
+        <rh-empty ng-if="$ctrl.detail.loading" loading="true"></rh-empty>
+        <div ng-if="!$ctrl.detail.loading">
+            <div class="alert alert-error" ng-if="$ctrl.detail.sale.status === 'voided'">
+                <rh-icon name="alert"></rh-icon>
+                <span>Voided by {{$ctrl.detail.sale.voided_by}} on {{$ctrl.detail.sale.voided_at | date:'d MMM, h:mm a'}}: “{{$ctrl.detail.sale.void_reason}}”</span>
+            </div>
+
+            <table class="table">
+                <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead>
+                <tbody>
+                    <tr ng-repeat="i in $ctrl.detail.sale.items">
+                        <td>{{i.name}}</td><td class="num">{{i.quantity}}</td><td class="num">{{i.unit_price | rm}}</td><td class="num">{{i.line_total | rm}}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <dl class="totals">
+                <dt>Subtotal</dt><dd>{{$ctrl.detail.sale.subtotal | rm}}</dd>
+                <dt ng-if="$ctrl.detail.sale.discount">Points redeemed ({{$ctrl.detail.sale.points_redeemed}})</dt>
+                <dd ng-if="$ctrl.detail.sale.discount">− {{$ctrl.detail.sale.discount | rm}}</dd>
+                <dt class="grand">Total</dt><dd class="grand">{{$ctrl.detail.sale.total | rm}}</dd>
+                <dt>Payment</dt><dd>{{$ctrl.detail.sale.payment_method | paymentLabel}}</dd>
+                <dt ng-if="$ctrl.detail.sale.member">Member</dt>
+                <dd ng-if="$ctrl.detail.sale.member">{{$ctrl.detail.sale.member.name}} · +{{$ctrl.detail.sale.points_earned}} pts</dd>
+            </dl>
+
+            <div class="void-box" ng-if="$ctrl.canVoid($ctrl.detail.sale)">
+                <button class="btn btn-danger-ghost" ng-if="!$ctrl.detail.voiding" ng-click="$ctrl.detail.voiding = true">Void this sale</button>
+                <form ng-if="$ctrl.detail.voiding" name="voidForm" ng-submit="$ctrl.confirmVoid()">
+                    <label class="field">
+                        <span>Reason for voiding <small class="muted">(kept in the audit log)</small></span>
+                        <input type="text" ng-model="$ctrl.detail.reason" required minlength="5" maxlength="255" rh-autofocus
+                               placeholder="e.g. Customer returned all items unopened">
+                    </label>
+                    <p class="muted small">Stock goes back on the shelf and the member's points are reversed.</p>
+                    <div class="alert alert-error" ng-if="$ctrl.detail.error"><rh-icon name="alert"></rh-icon><span>{{$ctrl.detail.error}}</span></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-ghost" ng-click="$ctrl.detail.voiding = false">Keep sale</button>
+                        <button type="submit" class="btn btn-danger" ng-disabled="voidForm.$invalid || $ctrl.detail.busy">Void sale</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

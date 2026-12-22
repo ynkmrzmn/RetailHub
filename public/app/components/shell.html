@@ -1,0 +1,63 @@
+<div class="layout" ng-if="$ctrl.loggedIn()" ng-class="{'nav-open': $ctrl.navOpen}">
+    <aside class="sidebar">
+        <a class="brand" href="#!/dashboard">
+            <span class="brand-mark">RH</span>
+            <span class="brand-text">RetailHub<small>Store Operations</small></span>
+        </a>
+
+        <nav class="nav" aria-label="Main">
+            <a ng-repeat="item in $ctrl.navItems() track by item.path"
+               href="#!{{item.path}}"
+               class="nav-link" ng-class="{active: $ctrl.isActive(item.path)}">
+                <rh-icon name="{{item.icon}}"></rh-icon>
+                <span>{{item.title}}</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <span class="muted-light">Laravel 12 · AngularJS 1.8</span>
+        </div>
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            <button class="btn btn-ghost nav-toggle" ng-click="$ctrl.navOpen = !$ctrl.navOpen" aria-label="Menu">☰</button>
+            <h1 class="page-title">{{$root.pageTitle}}</h1>
+
+            <div class="topbar-right">
+                <label class="branch-picker" ng-if="$ctrl.session.isAdmin()">
+                    <span class="muted">Branch</span>
+                    <select ng-model="$ctrl.selectedBranch.id" ng-change="$ctrl.changeBranch()"
+                            ng-options="b.id as (b.code + ' · ' + b.name) for b in $ctrl.branches">
+                        <option value="">All branches</option>
+                    </select>
+                </label>
+                <span class="branch-chip" ng-if="!$ctrl.session.isAdmin()">
+                    <rh-icon name="box"></rh-icon>{{$ctrl.branchName()}}
+                </span>
+
+                <div class="user-chip">
+                    <span class="avatar">{{$ctrl.initials()}}</span>
+                    <span class="user-meta">
+                        <strong>{{$ctrl.session.user().name}}</strong>
+                        <span class="role role-{{$ctrl.session.user().role}}">{{$ctrl.session.user().role | titlecase}}</span>
+                    </span>
+                </div>
+                <button class="btn btn-ghost btn-icon" ng-click="$ctrl.logout()" title="Sign out" aria-label="Sign out">
+                    <rh-icon name="logout"></rh-icon>
+                </button>
+            </div>
+        </header>
+
+        <main class="content" ng-view></main>
+    </div>
+</div>
+
+<div class="auth-screen" ng-if="!$ctrl.loggedIn()" ng-view></div>
+
+<div class="toasts" aria-live="polite">
+    <div class="toast toast-{{t.type}}" ng-repeat="t in $ctrl.toasts track by t.id" ng-click="$ctrl.dismiss(t)">
+        <rh-icon name="{{t.type === 'error' ? 'alert' : 'check'}}"></rh-icon>
+        <span>{{t.text}}</span>
+    </div>
+</div>

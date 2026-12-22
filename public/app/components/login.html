@@ -1,0 +1,48 @@
+<div class="login">
+    <section class="login-intro">
+        <div class="brand brand-lg">
+            <span class="brand-mark">RH</span>
+            <span class="brand-text">RetailHub<small>Store Operations</small></span>
+        </div>
+        <h2>Run every branch from one screen.</h2>
+        <ul class="feature-list">
+            <li><rh-icon name="cart"></rh-icon><span><strong>Point of sale</strong> with barcode lookup and live stock checks</span></li>
+            <li><rh-icon name="box"></rh-icon><span><strong>Multi-branch inventory</strong> with restocks, stock takes and low-stock alerts</span></li>
+            <li><rh-icon name="users"></rh-icon><span><strong>Loyalty programme</strong> with tiers, points earning and redemption</span></li>
+            <li><rh-icon name="shield"></rh-icon><span><strong>Role-based access and audit trail</strong> for every sensitive action</span></li>
+        </ul>
+    </section>
+
+    <section class="login-card card">
+        <h3>Sign in</h3>
+        <p class="muted">Use your staff email, or try a demo account below.</p>
+
+        <form name="loginForm" ng-submit="$ctrl.submit()" novalidate>
+            <label class="field">
+                <span>Email</span>
+                <input type="email" ng-model="$ctrl.form.email" required autocomplete="username" rh-autofocus>
+            </label>
+            <label class="field">
+                <span>Password</span>
+                <input type="password" ng-model="$ctrl.form.password" required autocomplete="current-password">
+            </label>
+
+            <div class="alert alert-error" ng-if="$ctrl.error" role="alert">
+                <rh-icon name="alert"></rh-icon><span>{{$ctrl.error}}</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" ng-disabled="$ctrl.busy || loginForm.$invalid">
+                {{ $ctrl.busy ? 'Signing in…' : 'Sign in' }}
+            </button>
+        </form>
+
+        <div class="demo">
+            <span class="demo-title">Demo accounts <small class="muted">(password: password)</small></span>
+            <button type="button" class="demo-btn" ng-repeat="a in $ctrl.demoAccounts" ng-click="$ctrl.useDemo(a)"
+                    ng-disabled="$ctrl.busy">
+                <span class="role role-{{a.label | lowercase}}">{{a.label}}</span>
+                <span class="muted">{{a.hint}}</span>
+            </button>
+        </div>
+    </section>
+</div>

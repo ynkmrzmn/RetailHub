@@ -1,0 +1,168 @@
+<div class="alert alert-info" ng-if="!$ctrl.canSell()">
+    <rh-icon name="alert"></rh-icon>
+    <span>Choose a branch in the top bar to start selling. Admins can ring up sales in any branch.</span>
+</div>
+
+<div class="pos" ng-if="$ctrl.canSell()">
+    <!-- Left: product finder -->
+    <section class="pos-products card">
+        <div class="search-bar">
+            <rh-icon name="scan"></rh-icon>
+            <input type="search" placeholder="Scan a barcode or search by name / SKU, then press Enter"
+                   ng-model="$ctrl.query" ng-change="$ctrl.onQueryChange()"
+                   ng-keyup="$event.key === 'Enter' && $ctrl.onSearchEnter()" rh-autofocus aria-label="Product search">
+        </div>
+
+        <div class="chips">
+            <button class="chip" ng-class="{active: !$ctrl.categoryId}" ng-click="$ctrl.setCategory(null)">All</button>
+            <button class="chip" ng-repeat="c in $ctrl.categories" ng-class="{active: $ctrl.categoryId === c.id}"
+                    ng-click="$ctrl.setCategory(c.id)">{{c.name}}</button>
+        </div>
+
+        <div class="tiles" ng-if="$ctrl.products.length">
+            <button class="tile" ng-repeat="p in $ctrl.products track by p.id"
+                    ng-click="$ctrl.add(p)" ng-disabled="$ctrl.available(p) - $ctrl.inCart(p) <= 0">
+                <span class="tile-cat">{{p.category.name}}</span>
+                <span class="tile-name">{{p.name}}</span>
+                <span class="tile-foot">
+                    <strong>{{p.price | rm}}</strong>
+                    <span class="qty" ng-class="{'qty-out': $ctrl.available(p) === 0, 'qty-low': p.stock.is_low && $ctrl.available(p) > 0}">
+                        {{$ctrl.available(p) === 0 ? 'Out of stock' : ($ctrl.available(p) - $ctrl.inCart(p)) + ' left'}}
+                    </span>
+                </span>
+                <span class="tile-badge" ng-if="$ctrl.inCart(p)">{{$ctrl.inCart(p)}}</span>
+            </button>
+        </div>
+        <rh-empty ng-if="!$ctrl.products.length" loading="$ctrl.loadingProducts" text="No products match your search."></rh-empty>
+    </section>
+
+    <!-- Right: cart and payment -->
+    <aside class="pos-cart card">
+        <header class="cart-head">
+            <h2>Current sale <span class="muted" ng-if="$ctrl.itemCount()">· {{$ctrl.itemCount()}} items</span></h2>
+            <button class="btn btn-ghost btn-sm" ng-if="$ctrl.cart.length" ng-click="$ctrl.clearCart()">Clear</button>
+        </header>
+
+        <!-- Member -->
+        <div class="member-box">
+            <div ng-if="$ctrl.member" class="member-card">
+                <div>
+                    <strong>{{$ctrl.member.name}}</strong>
+                    <span class="tier tier-{{$ctrl.member.tier}}">{{$ctrl.member.tier | titlecase}}</span>
+                    <div class="muted small">{{$ctrl.member.member_no}} · {{$ctrl.member.points_balance | number}} pts ({{$ctrl.member.points_value | rm}})</div>
+                </div>
+                <button class="btn btn-ghost btn-icon" ng-click="$ctrl.removeMember()" aria-label="Remove member"><rh-icon name="x"></rh-icon></button>
+            </div>
+
+            <form ng-if="!$ctrl.member && !$ctrl.newMember" class="inline-form" ng-submit="$ctrl.findMember()">
+                <input type="text" placeholder="Member phone or card no." ng-model="$ctrl.memberQuery" aria-label="Member lookup">
+                <button class="btn btn-secondary btn-sm" type="submit">Find</button>
+                <button class="btn btn-ghost btn-sm" type="button" ng-click="$ctrl.startRegistration()">New</button>
+            </form>
+
+            <form ng-if="$ctrl.newMember" class="register-form" ng-submit="$ctrl.register()">
+                <input type="text" placeholder="Full name" ng-model="$ctrl.newMember.name" required rh-autofocus>
+                <input type="tel" placeholder="Mobile, e.g. 012-345 6789" ng-model="$ctrl.newMember.phone" required>
+                <input type="email" placeholder="Email (optional)" ng-model="$ctrl.newMember.email">
+                <div class="row-actions">
+                    <button class="btn btn-ghost btn-sm" type="button" ng-click="$ctrl.newMember = null">Cancel</button>
+                    <button class="btn btn-secondary btn-sm" type="submit">Register member</button>
+                </div>
+            </form>
+            <p class="field-error" ng-if="$ctrl.memberError">{{$ctrl.memberError}}</p>
+        </div>
+
+        <!-- Lines -->
+        <ul class="cart-lines" ng-if="$ctrl.cart.length">
+            <li ng-repeat="line in $ctrl.cart">
+                <div class="line-info">
+                    <span class="line-name">{{line.product.name}}</span>
+                    <span class="muted small">{{line.product.price | rm}} each</span>
+                </div>
+                <div class="stepper">
+                    <button ng-click="$ctrl.decrease(line)" aria-label="One less"><rh-icon name="minus"></rh-icon></button>
+                    <span>{{line.quantity}}</span>
+                    <button ng-click="$ctrl.add(line.product)" aria-label="One more"><rh-icon name="plus"></rh-icon></button>
+                </div>
+                <strong class="line-total">{{(line.product.price * line.quantity) | rm}}</strong>
+            </li>
+        </ul>
+        <rh-empty ng-if="!$ctrl.cart.length" text="Scan or tap a product to start."></rh-empty>
+
+        <!-- Totals and payment -->
+        <div class="cart-foot" ng-if="$ctrl.cart.length">
+            <div class="redeem" ng-if="$ctrl.member && $ctrl.member.points_balance > 0">
+                <label>
+                    <span>Redeem points</span>
+                    <input type="number" min="0" max="{{$ctrl.maxRedeemable()}}" step="1"
+                           ng-model="$ctrl.redeemPoints" ng-change="$ctrl.clampRedeem()">
+                </label>
+                <button class="btn btn-ghost btn-sm" ng-click="$ctrl.useMaxPoints()">Use max</button>
+            </div>
+
+            <dl class="totals">
+                <dt>Subtotal</dt><dd>{{$ctrl.subtotalSen() / 100 | rm}}</dd>
+                <dt ng-if="$ctrl.discountSen()">Points discount</dt><dd ng-if="$ctrl.discountSen()" class="discount">− {{$ctrl.discountSen() / 100 | rm}}</dd>
+                <dt class="grand">Total</dt><dd class="grand">{{$ctrl.totalSen() / 100 | rm}}</dd>
+            </dl>
+            <p class="muted small" ng-if="$ctrl.member">{{$ctrl.member.name}} will earn about {{$ctrl.pointsToEarn()}} points.</p>
+
+            <div class="segmented" role="radiogroup" aria-label="Payment method">
+                <button ng-repeat="m in ['card', 'ewallet', 'cash']" role="radio" aria-checked="{{$ctrl.paymentMethod === m}}"
+                        ng-class="{active: $ctrl.paymentMethod === m}" ng-click="$ctrl.paymentMethod = m">{{m | paymentLabel}}</button>
+            </div>
+
+            <div class="cash-row" ng-if="$ctrl.paymentMethod === 'cash'">
+                <label>
+                    <span>Cash received (RM)</span>
+                    <input type="number" min="0" step="0.05" ng-model="$ctrl.cashTendered">
+                </label>
+                <div class="change" ng-if="$ctrl.changeDue() !== null" ng-class="{short: $ctrl.changeDue() < 0}">
+                    <span>{{$ctrl.changeDue() < 0 ? 'Short by' : 'Change'}}</span>
+                    <strong>{{($ctrl.changeDue() < 0 ? -$ctrl.changeDue() : $ctrl.changeDue()) / 100 | rm}}</strong>
+                </div>
+            </div>
+
+            <button class="btn btn-primary btn-block btn-lg" ng-click="$ctrl.checkout()" ng-disabled="!$ctrl.canCheckout()">
+                {{ $ctrl.busy ? 'Processing…' : 'Charge ' + ($ctrl.totalSen() / 100 | rm) }}
+            </button>
+        </div>
+    </aside>
+</div>
+
+<!-- Receipt -->
+<div class="modal-backdrop" ng-if="$ctrl.receipt" rh-on-escape="$ctrl.newSale()">
+    <div class="modal receipt-modal" role="dialog" aria-label="Receipt">
+        <div class="receipt">
+            <div class="receipt-head">
+                <strong>RetailHub · {{$ctrl.receipt.branch.name}}</strong>
+                <span>{{$ctrl.receipt.invoice_no}}</span>
+                <span>{{$ctrl.receipt.created_at | date:'d MMM yyyy, h:mm a'}} · Cashier: {{$ctrl.receipt.cashier}}</span>
+            </div>
+            <table>
+                <tr ng-repeat="i in $ctrl.receipt.items">
+                    <td>{{i.name}}<br><small>{{i.quantity}} × {{i.unit_price | rm}}</small></td>
+                    <td class="num">{{i.line_total | rm}}</td>
+                </tr>
+            </table>
+            <dl class="totals">
+                <dt>Subtotal</dt><dd>{{$ctrl.receipt.subtotal | rm}}</dd>
+                <dt ng-if="$ctrl.receipt.discount">Points ({{$ctrl.receipt.points_redeemed}})</dt>
+                <dd ng-if="$ctrl.receipt.discount">− {{$ctrl.receipt.discount | rm}}</dd>
+                <dt class="grand">Total paid</dt><dd class="grand">{{$ctrl.receipt.total | rm}}</dd>
+                <dt>Paid by</dt><dd>{{$ctrl.receipt.payment_method | paymentLabel}}</dd>
+                <dt ng-if="$ctrl.receipt.cashTendered">Cash</dt><dd ng-if="$ctrl.receipt.cashTendered">{{$ctrl.receipt.cashTendered | rm}}</dd>
+                <dt ng-if="$ctrl.receipt.change > 0">Change</dt><dd ng-if="$ctrl.receipt.change > 0">{{$ctrl.receipt.change / 100 | rm}}</dd>
+            </dl>
+            <div class="receipt-member" ng-if="$ctrl.receipt.member">
+                {{$ctrl.receipt.member.name}} ({{$ctrl.receipt.member.member_no}})<br>
+                Points earned: {{$ctrl.receipt.points_earned}} · New balance: {{$ctrl.receipt.member.points_balance | number}}
+            </div>
+            <p class="receipt-thanks">Thank you for shopping with us!</p>
+        </div>
+        <div class="modal-actions no-print">
+            <button class="btn btn-ghost" ng-click="$ctrl.print()"><rh-icon name="printer"></rh-icon> Print</button>
+            <button class="btn btn-primary" ng-click="$ctrl.newSale()" rh-autofocus>New sale</button>
+        </div>
+    </div>
+</div>

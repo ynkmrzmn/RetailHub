@@ -1,0 +1,95 @@
+<div class="tier-strip">
+    <div class="tier-card" ng-repeat="t in $ctrl.tiers">
+        <span class="tier tier-{{t.value}}">{{t.label}}</span>
+        <span class="muted small">{{t.rule}}</span>
+    </div>
+    <div class="tier-card">
+        <strong class="small">Redeem</strong>
+        <span class="muted small">100 pts = RM 1 off at the till</span>
+    </div>
+</div>
+
+<section class="card">
+    <div class="toolbar">
+        <div class="search-bar search-sm">
+            <rh-icon name="search"></rh-icon>
+            <input type="search" placeholder="Search name, phone or card no." ng-model="$ctrl.filters.search" ng-change="$ctrl.onSearch()">
+        </div>
+        <select ng-model="$ctrl.filters.tier" ng-change="$ctrl.reload()" aria-label="Tier">
+            <option value="">All tiers</option>
+            <option ng-repeat="t in $ctrl.tiers" value="{{t.value}}">{{t.label}}</option>
+        </select>
+        <span class="toolbar-note muted" ng-if="$ctrl.session.hasRole('cashier')">Phone numbers are partly hidden in lists.</span>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" ng-click="$ctrl.register()"><rh-icon name="plus"></rh-icon> Register member</button>
+    </div>
+
+    <table class="table table-click" ng-if="$ctrl.rows.length">
+        <thead><tr><th>Member</th><th>Phone</th><th>Tier</th><th class="num">Points</th><th class="num">Lifetime spend</th><th>Joined</th></tr></thead>
+        <tbody>
+            <tr ng-repeat="m in $ctrl.rows track by m.id" ng-click="$ctrl.view(m)" tabindex="0" ng-keyup="$event.key === 'Enter' && $ctrl.view(m)">
+                <td><strong>{{m.name}}</strong><div class="muted small mono">{{m.member_no}}</div></td>
+                <td class="mono small">{{m.phone}}</td>
+                <td><span class="tier tier-{{m.tier}}">{{m.tier | titlecase}}</span></td>
+                <td class="num">{{m.points_balance | number}}</td>
+                <td class="num">{{m.total_spent | rm}}</td>
+                <td class="muted small">{{m.created_at | date:'d MMM yyyy'}}</td>
+            </tr>
+        </tbody>
+    </table>
+    <rh-empty ng-if="!$ctrl.rows.length" loading="$ctrl.loading" text="No members found."></rh-empty>
+    <rh-pager meta="$ctrl.meta" on-page="$ctrl.goTo(page)"></rh-pager>
+</section>
+
+<!-- Member detail -->
+<div class="modal-backdrop" ng-if="$ctrl.selected" rh-on-escape="$ctrl.selected = null">
+    <div class="modal modal-wide" role="dialog">
+        <header class="modal-head">
+            <div>
+                <h2>{{$ctrl.selected.member.name}} <span class="tier tier-{{$ctrl.selected.member.tier}}">{{$ctrl.selected.member.tier | titlecase}}</span></h2>
+                <p class="muted mono">{{$ctrl.selected.member.member_no}} · {{$ctrl.selected.member.phone}}<span ng-if="$ctrl.selected.member.email"> · {{$ctrl.selected.member.email}}</span></p>
+            </div>
+            <button class="btn btn-ghost btn-icon" ng-click="$ctrl.selected = null" aria-label="Close"><rh-icon name="x"></rh-icon></button>
+        </header>
+
+        <div class="stat-row">
+            <div><span class="muted small">Points balance</span><strong>{{$ctrl.selected.member.points_balance | number}}</strong><span class="muted small">worth {{$ctrl.selected.member.points_value | rm}}</span></div>
+            <div><span class="muted small">Lifetime spend</span><strong>{{$ctrl.selected.member.total_spent | rm}}</strong></div>
+        </div>
+
+        <h3 class="section-title">Points history</h3>
+        <rh-empty ng-if="$ctrl.selected.loading" loading="true"></rh-empty>
+        <table class="table" ng-if="!$ctrl.selected.loading && $ctrl.selected.member.point_transactions.length">
+            <thead><tr><th>When</th><th>Description</th><th class="num">Points</th><th class="num">Balance</th></tr></thead>
+            <tbody>
+                <tr ng-repeat="t in $ctrl.selected.member.point_transactions">
+                    <td class="small">{{t.created_at | date:'d MMM yyyy, h:mm a'}}</td>
+                    <td>{{t.description}}</td>
+                    <td class="num" ng-class="{'val-pos': t.points > 0, 'val-neg': t.points < 0}">{{t.points > 0 ? '+' : ''}}{{t.points | number}}</td>
+                    <td class="num">{{t.balance_after | number}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <rh-empty ng-if="!$ctrl.selected.loading && !$ctrl.selected.member.point_transactions.length" text="No points activity yet."></rh-empty>
+    </div>
+</div>
+
+<!-- Register -->
+<div class="modal-backdrop" ng-if="$ctrl.registering" rh-on-escape="$ctrl.registering = null">
+    <div class="modal" role="dialog">
+        <header class="modal-head">
+            <div><h2>Register member</h2><p class="muted">New members start at Silver with 0 points.</p></div>
+            <button class="btn btn-ghost btn-icon" ng-click="$ctrl.registering = null" aria-label="Close"><rh-icon name="x"></rh-icon></button>
+        </header>
+        <form name="memberForm" ng-submit="$ctrl.saveMember()">
+            <label class="field"><span>Full name</span><input type="text" ng-model="$ctrl.registering.form.name" required maxlength="100" rh-autofocus></label>
+            <label class="field"><span>Mobile number</span><input type="tel" ng-model="$ctrl.registering.form.phone" required placeholder="012-345 6789"></label>
+            <label class="field"><span>Email <small class="muted">(optional)</small></span><input type="email" ng-model="$ctrl.registering.form.email"></label>
+            <div class="alert alert-error" ng-if="$ctrl.registering.error"><rh-icon name="alert"></rh-icon><span>{{$ctrl.registering.error}}</span></div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" ng-click="$ctrl.registering = null">Cancel</button>
+                <button type="submit" class="btn btn-primary" ng-disabled="memberForm.$invalid || $ctrl.registering.busy">Register</button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,47 @@
+{
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "framework": null,
+    "outputDirectory": "public",
+    "functions": {
+        "api/index.php": {
+            "runtime": "vercel-php@0.7.4"
+        }
+    },
+    "routes": [
+        { "src": "/(index\\.php|\\.htaccess)", "dest": "/api/index.php" },
+        { "handle": "filesystem" },
+        { "src": "/(.*)", "dest": "/api/index.php" }
+    ],
+    "env": {
+        "APP_NAME": "RetailHub",
+        "APP_ENV": "production",
+        "APP_DEBUG": "false",
+        "APP_TIMEZONE": "Asia/Kuala_Lumpur",
+        "APP_LOCALE": "en",
+        "APP_FALLBACK_LOCALE": "en",
+
+        "APP_CONFIG_CACHE": "/tmp/config.php",
+        "APP_EVENTS_CACHE": "/tmp/events.php",
+        "APP_PACKAGES_CACHE": "/tmp/packages.php",
+        "APP_ROUTES_CACHE": "/tmp/routes.php",
+        "APP_SERVICES_CACHE": "/tmp/services.php",
+        "VIEW_COMPILED_PATH": "/tmp",
+
+        "LOG_CHANNEL": "stderr",
+        "LOG_LEVEL": "error",
+
+        "DB_CONNECTION": "mysql",
+        "MYSQL_ATTR_SSL_CA": "/etc/pki/tls/certs/ca-bundle.crt",
+
+        "SESSION_DRIVER": "cookie",
+        "SESSION_LIFETIME": "120",
+        "CACHE_STORE": "database",
+        "QUEUE_CONNECTION": "sync",
+        "FILESYSTEM_DISK": "local",
+        "BROADCAST_CONNECTION": "log",
+        "MAIL_MAILER": "log",
+
+        "BCRYPT_ROUNDS": "12",
+        "SANCTUM_EXPIRATION": "480"
+    }
+}

@@ -1,0 +1,114 @@
+<rh-empty ng-if="$ctrl.loading" loading="true"></rh-empty>
+
+<div ng-if="!$ctrl.loading && $ctrl.data">
+    <div class="kpis">
+        <div class="kpi card">
+            <span class="kpi-label">Revenue today</span>
+            <span class="kpi-value">{{$ctrl.data.today.revenue | rm}}</span>
+            <span class="kpi-sub muted">{{$ctrl.weekTotal | rm}} over the last 7 days</span>
+        </div>
+        <div class="kpi card">
+            <span class="kpi-label">Transactions today</span>
+            <span class="kpi-value">{{$ctrl.data.today.transactions}}</span>
+            <span class="kpi-sub muted">{{$ctrl.data.today.members_served}} by loyalty members</span>
+        </div>
+        <div class="kpi card">
+            <span class="kpi-label">Average basket</span>
+            <span class="kpi-value">{{$ctrl.data.today.average_basket | rm}}</span>
+            <span class="kpi-sub muted">per completed sale today</span>
+        </div>
+        <a class="kpi card kpi-link" href="#!/inventory" ng-class="{'kpi-warn': $ctrl.data.low_stock_count > 0}">
+            <span class="kpi-label">Low-stock items</span>
+            <span class="kpi-value">
+                <rh-icon name="alert" ng-if="$ctrl.data.low_stock_count > 0"></rh-icon>{{$ctrl.data.low_stock_count}}
+            </span>
+            <span class="kpi-sub muted">at or below reorder level →</span>
+        </a>
+    </div>
+
+    <div class="grid-2-1">
+        <section class="card">
+            <header class="card-head">
+                <div>
+                    <h2>Revenue, last 7 days</h2>
+                    <p class="muted">Completed sales only; voided sales are excluded.</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" ng-click="$ctrl.showTable = !$ctrl.showTable">
+                    {{ $ctrl.showTable ? 'Show chart' : 'Show table' }}
+                </button>
+            </header>
+            <div class="chart-box" ng-show="!$ctrl.showTable">
+                <canvas rh-chart="$ctrl.chart" role="img" aria-label="Bar chart of daily revenue for the last 7 days"></canvas>
+            </div>
+            <table class="table" ng-if="$ctrl.showTable">
+                <thead><tr><th>Day</th><th class="num">Transactions</th><th class="num">Revenue</th></tr></thead>
+                <tbody>
+                    <tr ng-repeat="d in $ctrl.data.trend">
+                        <td>{{d.label}}</td><td class="num">{{d.transactions}}</td><td class="num">{{d.revenue | rm}}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="card">
+            <header class="card-head">
+                <div>
+                    <h2>How customers pay</h2>
+                    <p class="muted">Share of revenue, last 30 days</p>
+                </div>
+            </header>
+            <div ng-if="$ctrl.mix.length">
+                <div class="segbar" role="img" aria-label="Revenue share by payment method">
+                    <span ng-repeat="m in $ctrl.mix" class="seg seg-{{m.slot}}" ng-style="{'flex-grow': m.share}"
+                          title="{{m.method | paymentLabel}}: {{m.share}}% ({{m.revenue | rm}})"></span>
+                </div>
+                <ul class="legend">
+                    <li ng-repeat="m in $ctrl.mix">
+                        <span class="swatch seg-{{m.slot}}"></span>
+                        <span class="legend-name">{{m.method | paymentLabel}}</span>
+                        <span class="legend-value">{{m.share}}%</span>
+                        <span class="muted legend-sub">{{m.revenue | rm}} · {{m.transactions}} sales</span>
+                    </li>
+                </ul>
+            </div>
+            <rh-empty ng-if="!$ctrl.mix.length" text="No sales in the last 30 days."></rh-empty>
+        </section>
+    </div>
+
+    <div class="grid-2">
+        <section class="card">
+            <header class="card-head"><h2>Best sellers <small class="muted">· last 30 days</small></h2></header>
+            <table class="table" ng-if="$ctrl.data.top_products.length">
+                <thead><tr><th>#</th><th>Product</th><th class="num">Units</th><th class="num">Revenue</th></tr></thead>
+                <tbody>
+                    <tr ng-repeat="p in $ctrl.data.top_products">
+                        <td class="muted">{{$index + 1}}</td>
+                        <td>{{p.name}}</td>
+                        <td class="num">{{p.units}}</td>
+                        <td class="num">{{p.revenue | rm}}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <rh-empty ng-if="!$ctrl.data.top_products.length" text="No sales yet."></rh-empty>
+        </section>
+
+        <section class="card">
+            <header class="card-head">
+                <h2>Needs restocking</h2>
+                <a class="btn btn-ghost btn-sm" href="#!/inventory">Open inventory</a>
+            </header>
+            <table class="table" ng-if="$ctrl.data.low_stock.length">
+                <thead><tr><th>Product</th><th ng-if="$ctrl.session.isAdmin()">Branch</th><th class="num">On hand</th><th class="num">Reorder at</th></tr></thead>
+                <tbody>
+                    <tr ng-repeat="s in $ctrl.data.low_stock">
+                        <td>{{s.product}}<div class="muted small">{{s.sku}}</div></td>
+                        <td ng-if="$ctrl.session.isAdmin()"><span class="badge">{{s.branch}}</span></td>
+                        <td class="num"><span class="qty" ng-class="{'qty-out': s.quantity === 0, 'qty-low': s.quantity > 0}">{{s.quantity}}</span></td>
+                        <td class="num muted">{{s.reorder_level}}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <rh-empty ng-if="!$ctrl.data.low_stock.length" text="Everything is well stocked."></rh-empty>
+        </section>
+    </div>
+</div>
