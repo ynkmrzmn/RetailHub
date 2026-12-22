@@ -4,6 +4,18 @@ RetailHub is a full-stack web application for running a chain of retail stores. 
 
 It is built with **Laravel 12** (PHP) as a REST API and an **AngularJS 1.8** single-page front end, with **MySQL** (XAMPP) or SQLite as the database.
 
+## Live demo
+
+**[retailhub-omega.vercel.app](https://retailhub-omega.vercel.app)**: sign in with any account below. Every password is `password`.
+
+| Role | Email |
+|---|---|
+| Admin (head office) | `admin@retailhub.test` |
+| Manager, Kuala Lumpur Central | `manager.klc@retailhub.test` |
+| Cashier, Kuala Lumpur Central | `cashier.klc@retailhub.test` |
+
+Other branches use the same pattern with `sha` (Shah Alam) or `iph` (Ipoh). All the data is fake and may be reset at any time. The first page load after a quiet spell can take a second or two while the server wakes up. The demo runs on Vercel and TiDB Cloud ([how it is deployed](docs/DEPLOY.md)).
+
 ![Point of sale](docs/screenshots/pos.png)
 
 | Dashboard | Receipt |
